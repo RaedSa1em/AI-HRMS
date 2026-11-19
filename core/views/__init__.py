@@ -1,0 +1,6 @@
+from views import DepartmentAPIView
+from views import CreateCandidateAPIView
+from views import InterviewQuestionSetDetailAPIView
+from views import CreateJobPositionAPIView
+from views import UploadResumeAPIView
+from views import ScreeningResultDetailAPIView

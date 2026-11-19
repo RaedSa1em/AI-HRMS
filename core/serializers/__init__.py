@@ -1,0 +1,6 @@
+from .candidate import CandidateSerializer
+from .department import DepartmentSerializer
+from .interviewQuestionSet import InterviewQuestionSetSerializer
+from .jobPosition import JobPositionSerializer
+from .resume import ResumeSerializer
+from .screeningResult import ScreeningResultSerializer
