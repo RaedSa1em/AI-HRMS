@@ -9,5 +9,5 @@ class JobPositionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = JobPosition
-        fields = ['id', 'department', 'department_name', 'title', 'description', 'requirements_skills', 'created_at']
+        fields = ['id', 'department', 'department_name', 'title', 'description', 'required_skills', 'created_at']
         read_only_fields = ['id', 'department_name', 'created_at']

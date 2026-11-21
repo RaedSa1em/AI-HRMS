@@ -10,7 +10,7 @@ from .models import ScreeningResult
 
 @admin.register(Candidate)
 class CandidateAdmin(admin.ModelAdmin):
-    list_display = ('full_name', 'email', 'phone_number', 'created_at')
+    list_display = ('full_name', 'email', 'phone', 'created_at')
     list_filter = ('created_at',)
     search_fields = ('full_name', 'email')
     ordering = ('-created_at',)
@@ -24,7 +24,7 @@ class DepartmentAdmin(admin.ModelAdmin):
 
 @admin.register(InterviewQuestionSet)
 class InterviewQuestionSetAdmin(admin.ModelAdmin):
-    list_display = ('candidate', 'job_position', 'screenning_result', 'generated_at')
+    list_display = ('candidate', 'job_position', 'screening_result', 'generated_at')
     list_filter = ('job_position','generated_at',)
     search_fields = ('candidate__full_name','candidate__email','job_position__title',)
     ordering = ('-generated_at',)

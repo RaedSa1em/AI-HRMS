@@ -1,17 +1,17 @@
 from django.urls import path
-from .views import DepartmentAPIView
-from .views import CreateJobPositionAPIView
-from .views import CreateCandidateAPIView
-from .views import UploadResumeAPIView
-from .views import ScreeningResultDetailAPIView
-from .views import InterviewQuestionSetDetailAPIView
+from .views import create_department
+from .views import create_job_position
+from .views import create_candidate
+from .views import upload_resume
+from .views import screening_result_detail
+from .views import interview_question_set_detail
 
 urlpatterns = [
-    path('departments/', DepartmentAPIView.as_view(), name='department-create'),
-    path('job-positions/', CreateJobPositionAPIView.as_view(), name='job-position-create'),
-    path('candidates/', CreateCandidateAPIView.as_view(), name='candidate-create'),
-    path('resumes/upload/', UploadResumeAPIView.as_view(), name='resume-upload'),
-    path('screening-results/<int:pk>/', ScreeningResultDetailAPIView.as_view(), name='screening-result-detail'),
-    path('interview-questions/<int:pk>/', InterviewQuestionSetDetailAPIView.as_view(), name='interview-question-set-detail'),
+    path('departments/', create_department, name='department-create'),
+    path('job-positions/', create_job_position, name='job-position-create'),
+    path('candidates/', create_candidate, name='create-candidate'),
+    path('resumes/upload/', upload_resume, name='resume-upload'),
+    path('screening-results/<int:pk>/', screening_result_detail, name='screening-result-detail'),
+    path('interview-questions/<int:pk>/', interview_question_set_detail, name='interview-question-set-detail'),
     
     ]

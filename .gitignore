@@ -6,6 +6,9 @@ __pycache__/
 .vscode/
 .idea/
 *.swp
+*.pyc
 .DS_Store
 Thumbs.db
 media/
+ *.sqlite3
+db.sqlite3
