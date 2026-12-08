@@ -9,7 +9,7 @@ class ResumeSerializer(serializers.ModelSerializer):
         fields = ['id', 'candidate', 'file', 'uploaded_at']
         read_only_fields = ['id', 'uploaded_at']
 
-    # Validate the uploaded file to ensure it is in an allowed format (PDF, DOCX, TXT), I'm not sure for it becuase it's ai made  :)
+    # Validate the uploaded file to ensure it is in an allowed format (PDF, DOCX, TXT)
     def validate_file(self, value):
         allowed_extensions = ['.pdf', '.docx', '.txt']
         ext = os.path.splitext(value.name)[1].lower()
