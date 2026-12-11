@@ -1,4 +1,3 @@
-
 import json
 
 from crewai.flow import Flow, start, listen
@@ -63,7 +62,7 @@ class HrPipelineFlow(Flow[HRPipelineState]):
         job_position = JobPosition.objects.get(pk=job_position_id)
         resume = (
             Resume.objects.filter(candidate=candidate)
-            .order_by("-uploaded_at")
+            .order_by("-updated_at")
             .first()
         )
         if resume is None:

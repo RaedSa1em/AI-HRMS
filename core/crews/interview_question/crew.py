@@ -27,6 +27,5 @@ class InterviewQuestionCrew:
             tasks=self.tasks, 
             process=Process.sequential,
             verbose=True ,  
-        
-
         )
+    

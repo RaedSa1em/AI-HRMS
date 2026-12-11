@@ -137,6 +137,8 @@ class WhatsAppService:
         text = _format_screening(candidate, job, screening)
         if questions is not None:
             text += "\n\n" + _format_questions(candidate, job, questions)
+        else:
+            text += "\n\nNo interview questions: the candidate was rejected at screening."
         return text
 
     # ------------------------------------------------------------------
