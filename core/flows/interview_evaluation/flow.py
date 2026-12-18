@@ -40,12 +40,15 @@ class InterviewEvaluationFlow(Flow[InterviewEvaluationState]):
             self.state.evaluation_output = {"error": str(exc)}
         return self.state.evaluation_output
 
-
-
     def _persist(self, session):
         report = self.state.evaluation_output or {}
+        if "error" in report or "interview_score" not in report:
+            raise ValueError(
+                f"Invalid evaluation output for session {session.id}: "
+                f"{report.get('error', 'missing interview_score')}"
+            )
 
-        interview_score = float(report.get("interview_score", 0))
+        interview_score = float(report["interview_score"])
         interview_score = max(0.0, min(100.0, interview_score))
 
         if session.screening_result is not None:
@@ -76,9 +79,6 @@ class InterviewEvaluationFlow(Flow[InterviewEvaluationState]):
         session.save(update_fields=["status"])
 
         return evaluation
-
-
-
 
     def kickoff(self, session_id):
         session = InterviewSession.objects.select_related(
