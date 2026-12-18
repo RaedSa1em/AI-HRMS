@@ -7,7 +7,7 @@ from core.models import (
     InterviewSession,
     ScreeningResult,
     InterviewAnswer,
-    )
+)
 
 class InterviewSessionService:
 
@@ -30,12 +30,12 @@ class InterviewSessionService:
     def send_invite(candidate, job_position, hr_number: str = ""):
         """Create a session and return (session, invite_text)."""
         screening = (
-        ScreeningResult.objects.filter(
-            candidate=candidate,
-            job_position=job_position,
-        )
-        .order_by("-generated_at")
-        .first()
+            ScreeningResult.objects.filter(
+                candidate=candidate,
+                job_position=job_position,
+            )
+            .order_by("-generated_at")
+            .first()
         )
 
         if screening is None:
@@ -43,35 +43,30 @@ class InterviewSessionService:
         if screening.recommendation == ScreeningResult.Recommendation.REJECT:
             raise ValueError("Rejected candidates are not interviewed.")
 
-
-
         question_set = (
-        InterviewQuestionSet.objects.filter(
-            candidate=candidate,
-            job_position=job_position,
-        )
-        .order_by("-generated_at")
-        .first()
+            InterviewQuestionSet.objects.filter(
+                candidate=candidate,
+                job_position=job_position,
+            )
+            .order_by("-generated_at")
+            .first()
         )
         if question_set is None:
             raise ValueError("No interview question set found.")
-        
+
         normalized_phone = InterviewSessionService.normalize_phone(candidate.phone)
         if not normalized_phone:
             raise ValueError("Candidate has no phone number.")
 
-
-
         has_active_session = InterviewSession.objects.filter(
-        candidate=candidate,
-        status__in=[
-            InterviewSession.Status.INVITED,
-            InterviewSession.Status.IN_PROGRESS,
-        ],
+            candidate=candidate,
+            status__in=[
+                InterviewSession.Status.INVITED,
+                InterviewSession.Status.IN_PROGRESS,
+            ],
         ).exists()
         if has_active_session:
             raise ValueError("An active interview session already exists for this candidate.")
-
 
         # Combine technical, behavioral, and follow-up questions into one ordered list with categories
         questions = []
@@ -82,18 +77,17 @@ class InterviewSessionService:
         for q in question_set.follow_up_questions or []:
             questions.append({"category": "follow-up", "text": q})
 
-        
         # Create the interview session in INVITED state starting at question index 0 with normalized phone numbers
         session = InterviewSession.objects.create(
-        candidate=candidate,
-        job_position=job_position,
-        question_set=question_set,
-        screening_result=screening,
-        questions=questions,
-        current_index=0,
-        status=InterviewSession.Status.INVITED,
-        candidate_number=normalized_phone,
-        hr_number=InterviewSessionService.normalize_phone(hr_number) if hr_number else "",
+            candidate=candidate,
+            job_position=job_position,
+            question_set=question_set,
+            screening_result=screening,
+            questions=questions,
+            current_index=0,
+            status=InterviewSession.Status.INVITED,
+            candidate_number=normalized_phone,
+            hr_number=InterviewSessionService.normalize_phone(hr_number) if hr_number else "",
         )
 
         first_question = questions[0]["text"]
@@ -103,6 +97,8 @@ class InterviewSessionService:
         )
 
         return session, invite_text
+
+
 
 
     @staticmethod
@@ -124,12 +120,21 @@ class InterviewSessionService:
             .first()
         )
 
+
+
+
     @staticmethod
     def record_reply(session, text: str) -> dict:
         """Handle one candidate message. Return {"reply": str, "finished": bool}."""
+        if session.status not in (
+            InterviewSession.Status.INVITED,
+            InterviewSession.Status.IN_PROGRESS,
+        ):
+            return {"reply": "This interview is closed.", "finished": False}
+
         cleaned_text = (text or "").strip()
 
-        #inited status
+        # invited status
         if session.status == InterviewSession.Status.INVITED:
             if cleaned_text.upper() == "START":
                 session.status = InterviewSession.Status.IN_PROGRESS
@@ -144,7 +149,7 @@ class InterviewSessionService:
                 "finished": False,
             }
 
-        #in progress status
+        # in progress status
         if session.status == InterviewSession.Status.IN_PROGRESS:
             if not cleaned_text:
                 return {
@@ -158,7 +163,7 @@ class InterviewSessionService:
             with transaction.atomic():
                 InterviewAnswer.objects.create(
                     session=session,
-                    question_index=session.current_index,
+                    question_index=session.current_index + 1,
                     question_category=current_question.get("category", ""),
                     question_text=current_question.get("text", ""),
                     answer_text=cleaned_text,
@@ -179,12 +184,8 @@ class InterviewSessionService:
                     "reply": InterviewSessionService.format_question(session),
                     "finished": False,
                 }
-            
-            # Fallback for any message sent after the session is already finished
-            return {
-            "reply": "Thank you, that's everything. HR will be in touch.",
-            "finished": True,
-        }
+
+
 
     @staticmethod
     def format_question(session) -> str:
@@ -202,7 +203,7 @@ class InterviewSessionService:
 
 
 
-
+    
     @staticmethod
     def evaluate(session):
         if session.status != InterviewSession.Status.COMPLETED:
@@ -216,6 +217,7 @@ class InterviewSessionService:
         InterviewEvaluationFlow().kickoff(session_id=session.id)
         session.refresh_from_db()
         return session.evaluations
+
 
 
 
@@ -251,6 +253,3 @@ class InterviewSessionService:
             f"Strengths:\n{strengths_lines}\n\n"
             f"Concerns:\n{concerns_lines}"
         )
-
-
-        

@@ -65,7 +65,7 @@ def send_interview(request):
     try:
         whatsapp = WhatsAppService()
         if whatsapp.can_send():
-            whatsapp.send(candidate, invite_text)
+            whatsapp.send("whatsapp:" + session.candidate_number, invite_text)
     except Exception as exc:
         logger.warning("WhatsApp invite delivery failed: %s", exc)
         payload["warning"] = f"Invite not delivered: {exc}"
