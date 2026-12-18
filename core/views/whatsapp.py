@@ -7,6 +7,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
+from core.services.interview_session_service import InterviewSessionService
 from core.services.whatsapp import WhatsAppService, split_message
 
 logger = logging.getLogger(__name__)
@@ -36,6 +37,17 @@ def run_pipeline_in_background(to_number: str, parsed) -> None:
         close_old_connections()
 
 
+def run_evaluation_in_background(session_id: int) -> None:
+    close_old_connections()
+    try:
+        from core.flows.interview_evaluation.flow import InterviewEvaluationFlow
+
+        InterviewEvaluationFlow().kickoff(session_id=session_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("Background interview evaluation failed for session %s", session_id)
+    finally:
+        close_old_connections()
+
 
 @method_decorator(csrf_exempt, name="dispatch")
 class TwilioWhatsAppWebhookView(View):
@@ -47,8 +59,18 @@ class TwilioWhatsAppWebhookView(View):
         message_text = request.POST.get("Body", "")
         from_number = request.POST.get("From", "")
 
-        parsed = WhatsAppService.parse(message_text)
+        session = InterviewSessionService.find_active_session(from_number)
+        if session is not None:
+            result = InterviewSessionService.record_reply(session, message_text)
+            if result["finished"] and WhatsAppService.can_send():
+                threading.Thread(
+                    target=run_evaluation_in_background,
+                    args=(session.id,),
+                    daemon=True,
+                ).start()
+            return build_twiml_reply(result["reply"])
 
+        parsed = WhatsAppService.parse(message_text)
 
         can_reply_later = WhatsAppService.can_send() and from_number
         if WhatsAppService.is_slow(parsed) and can_reply_later:
