@@ -45,16 +45,16 @@ def run_evaluation_in_background(session_id: int) -> None:
         session = InterviewSession.objects.select_related(
             "candidate", "job_position"
         ).get(pk=session_id)
-        evaluation = InterviewSessionService.evaluate(session)
+        InterviewSessionService.evaluate(session)
         WhatsAppService.send(
-            session.hr_number,
-            InterviewSessionService.format_evaluation_for_hr(evaluation),
+            "whatsapp:" + session.hr_number,
+            InterviewSessionService.format_evaluation_for_hr(session),
         )
     except Exception:  # noqa: BLE001
         logger.exception("Background evaluation failed for session %s", session_id)
         if session is not None and session.hr_number:
             WhatsAppService.send(
-                session.hr_number,
+                "whatsapp:" + session.hr_number,
                 f"⚠️ Evaluation failed for {session.candidate.full_name}.",
             )
     finally:
