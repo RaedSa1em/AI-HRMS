@@ -1,6 +1,6 @@
 import json
 
-from crewai.flow import Flow, start, listen
+from crewai.flow import Flow, start, listen, router, or_
 from core.crews import ResumeScreeningCrew, InterviewQuestionCrew
 from core.models import Candidate, JobPosition, Resume, ScreeningResult, InterviewQuestionSet
 from core.utils import parse_json_output
@@ -29,7 +29,12 @@ class HrPipelineFlow(Flow[HRPipelineState]):
             self.state.screening_output = {"error": "Invalid JSON returned by screen resume agent"}
         return self.state.screening_output
 
-    @listen(screen_resume)
+    @router(screen_resume)
+    def route_by_recommendation(self):
+        rec = str(self.state.screening_output.get("recommendation", "hold")).lower().strip()
+        return rec if rec in VALID_RECOMMENDATIONS else "hold"
+
+    @listen(or_("proceed", "hold"))
     async def generate_questions(self):
         result = await(
             InterviewQuestionCrew().crew().kickoff_async(
@@ -46,6 +51,14 @@ class HrPipelineFlow(Flow[HRPipelineState]):
         except json.JSONDecodeError as exc:
             self.state.interview_output = {"error": "Invalid JSON returned by interview agent"}
         return self.state.interview_output
+
+    @listen("reject")
+    def handle_reject(self):
+        self.state.final_output = {
+            "screening_report": self.state.screening_output,
+            "interview_questions": None,
+        }
+        return self.state.final_output
 
     @listen(generate_questions)
     def combine_resuls(self):
@@ -93,15 +106,17 @@ class HrPipelineFlow(Flow[HRPipelineState]):
             raw_report=report
         )
 
-        questions = self.state.interview_output or {}
-        question_set = InterviewQuestionSet.objects.create(
-            candidate=candidate,
-            job_position=job_position,
-            screening_result=screening,
-            technical_questions=questions.get("technical_questions", []),
-            behavioral_questions=questions.get("behavioral_questions", []),
-            follow_up_questions=questions.get("follow_up_questions", []),
-        )
+        question_set = None
+        if self.state.interview_output:
+            questions = self.state.interview_output
+            question_set = InterviewQuestionSet.objects.create(
+                candidate=candidate,
+                job_position=job_position,
+                screening_result=screening,
+                technical_questions=questions.get("technical_questions", []),
+                behavioral_questions=questions.get("behavioral_questions", []),
+                follow_up_questions=questions.get("follow_up_questions", []),
+            )
         return screening, question_set
 
     def kickoff(
