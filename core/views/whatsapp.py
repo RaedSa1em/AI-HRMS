@@ -7,6 +7,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 
+from core.models import InterviewSession
 from core.services.interview_session_service import InterviewSessionService
 from core.services.whatsapp import WhatsAppService, split_message
 
@@ -25,8 +26,8 @@ def build_twiml_reply(text: str) -> HttpResponse:
 def run_pipeline_in_background(to_number: str, parsed) -> None:
     close_old_connections()
     try:
-        reply_text = WhatsAppService.handle(parsed)      # runs the AI agents
-        WhatsAppService.send(to_number, reply_text)      # sends the result back
+        reply_text = WhatsAppService.handle(parsed, to_number)  # runs the AI agents
+        WhatsAppService.send(to_number, reply_text)             # sends the result back
     except Exception:  # noqa: BLE001
         logger.exception("Background WhatsApp job failed")
         WhatsAppService.send(
@@ -39,12 +40,23 @@ def run_pipeline_in_background(to_number: str, parsed) -> None:
 
 def run_evaluation_in_background(session_id: int) -> None:
     close_old_connections()
+    session = None
     try:
-        from core.flows.interview_evaluation.flow import InterviewEvaluationFlow
-
-        InterviewEvaluationFlow().kickoff(session_id=session_id)
+        session = InterviewSession.objects.select_related(
+            "candidate", "job_position"
+        ).get(pk=session_id)
+        evaluation = InterviewSessionService.evaluate(session)
+        WhatsAppService.send(
+            session.hr_number,
+            InterviewSessionService.format_evaluation_for_hr(evaluation),
+        )
     except Exception:  # noqa: BLE001
-        logger.exception("Background interview evaluation failed for session %s", session_id)
+        logger.exception("Background evaluation failed for session %s", session_id)
+        if session is not None and session.hr_number:
+            WhatsAppService.send(
+                session.hr_number,
+                f"⚠️ Evaluation failed for {session.candidate.full_name}.",
+            )
     finally:
         close_old_connections()
 
@@ -84,5 +96,5 @@ class TwilioWhatsAppWebhookView(View):
                 "questions here in a moment."
             )
 
-        reply_text = WhatsAppService.handle(parsed)
+        reply_text = WhatsAppService.handle(parsed, from_number)
         return build_twiml_reply(reply_text)

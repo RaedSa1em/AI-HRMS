@@ -1,4 +1,5 @@
 import logging
+import time
 from dataclasses import dataclass
 from typing import Optional
 
@@ -16,7 +17,7 @@ HELP_TEXT = (
     "Send one of these:\n"
     "  run <candidate> ; <job>   -> screen + interview questions\n"
     "  get <candidate> ; <job>   -> fetch the latest stored results\n"
-    "  send <candidate> ; <job>  -> send interview invite via WhatsApp\n\n"
+    "  send <candidate> ; <job>  -> send the interview to the candidate\n\n"
     "Candidate and job can be an id or a name.\n"
     "Examples:\n"
     "  run Jane Doe ; Backend Engineer\n"
@@ -96,7 +97,7 @@ class WhatsAppService:
     # 2. HANDLE — do the work and return the reply text
     # ------------------------------------------------------------------
     @staticmethod
-    def handle(parsed: ParsedCommand) -> str:
+    def handle(parsed: ParsedCommand, from_number: str = "") -> str:
         """Run the parsed command and return a single string to send back."""
         # Easy cases first.
         if parsed.action == "help":
@@ -111,6 +112,21 @@ class WhatsAppService:
         except ResolutionError as exc:
             return "⚠️ " + str(exc)
 
+        if parsed.action == "send":
+            if not WhatsAppService.can_send():
+                return "Twilio is not configured, so I can't message the candidate."
+            try:
+                session, invite = InterviewSessionService.send_invite(
+                    candidate, job, hr_number=from_number
+                )
+            except ValueError as exc:
+                return "⚠️ " + str(exc)
+            WhatsAppService.send("whatsapp:" + session.candidate_number, invite)
+            return (
+                f"✅ Interview sent to {candidate.full_name} "
+                f"({session.total_questions} questions). I'll message you when it's scored."
+            )
+
         # Do the actual work.
         try:
             if parsed.action == "get":
@@ -121,13 +137,6 @@ class WhatsAppService:
                         f"No screening found yet for {candidate.full_name} / {job.title}.\n"
                         f"Send: run {candidate.id} ; {job.id}"
                     )
-            elif parsed.action == "send":
-                # Create the interview session and send the invite to the candidate.
-                # NOTE: match the exact method name from your InterviewSessionService (Step 7a).
-                session, invite_text = InterviewSessionService.create_session(candidate, job)
-                if WhatsAppService.can_send():
-                    WhatsAppService.send("whatsapp:" + session.candidate_number, invite_text)
-                return f"Interview invite sent to {candidate.full_name} ({session.candidate_number}) for {job.title}."
             else:  # action == "run"
                 # This calls the AI agents and can be slow.
                 screening, questions = PipelineService.run(candidate, job)
@@ -180,7 +189,10 @@ class WhatsAppService:
 
         client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
         # Long messages are split into several WhatsApp messages.
-        for piece in split_message(text):
+        pieces = split_message(text)
+        for index, piece in enumerate(pieces):
+            if index > 0:
+                time.sleep(3)
             client.messages.create(
                 from_=settings.TWILIO_WHATSAPP_FROM,
                 to=to,
